@@ -702,6 +702,9 @@ async function sissoConfirmarCambioPassword(forzado) {
     }
 
     sissoCerrarModalCambioPassword();
+    // El cambio revoca todas las sesiones (incluida esta): se vuelve a
+    // iniciar sesion en vez de fallar mas tarde con 401.
+    await sissoCerrarSesion();
   } catch (err) {
     errorEl.textContent = err.message || 'Error al cambiar la contraseña.';
     errorEl.style.display = 'block';
