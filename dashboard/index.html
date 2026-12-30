@@ -60,6 +60,19 @@
     .tipo-evaluacion-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
     .tipo-evaluacion-opcion { border: 1.5px solid var(--bd); border-radius: var(--r); padding: 10px; text-align: center; font-size: 12px; font-weight: 600; cursor: pointer; }
     .tipo-evaluacion-opcion.seleccionada { border-color: var(--teal); background: var(--teal3); color: var(--teal2); }
+    .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #e2e8f0;margin-bottom:14px}
+    .tabs a,.periodo button{padding:8px 14px;font:inherit;font-weight:700;font-size:13px;color:var(--t3);text-decoration:none;background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
+    .tabs a.activa,.periodo button.activa{color:#0d9488;border-bottom-color:#0d9488}
+    .periodo{margin-left:auto}
+    .bloques{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+    .bloque{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px}
+    .bloque h3{margin:0 0 4px;font-size:13px}
+    .fila-ind{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #f1f5f9;color:inherit;text-decoration:none;font-size:13px}
+    .fila-ind b{font-size:20px;font-variant-numeric:tabular-nums}
+    a.fila-ind:hover,a.fila-ind:focus-visible{color:#0d9488}
+    .tabla-det{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
+    .tabla-det td{padding:9px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+    [data-panel][hidden]{display:none}
   </style>
 </head>
 <body>
@@ -68,19 +81,17 @@
 
   <div class="dashboard-cabecera" id="cabecera-nueva-evaluacion"></div>
 
-  <div class="accesos-rapidos-grid" id="accesos-rapidos"></div>
+  <nav class="tabs" id="tabs">
+    <a href="#resumen">Resumen</a><a href="#salud">Salud y aptitud</a><a href="#ergonomia">Ergonomía</a><a href="#actividad">Actividad</a>
+    <span class="periodo">
+      <button id="p30" data-on-click="cambiarPeriodo(30)">1 mes</button>
+      <button id="p365" data-on-click="cambiarPeriodo(365)">1 año</button>
+    </span>
+  </nav>
+  <div data-panel="resumen"><div class="bloques" id="bloques">Cargando…</div></div>
+  <div data-panel="detalle" id="panel-detalle" hidden></div>
 
-  <!-- KPIs principales -->
-  <div class="kpi-grid" id="kpi-grid">
-    <div class="kpi"><div class="kpi-valor" id="kpi-total">—</div><div class="kpi-etiqueta">Trabajadores activos</div></div>
-    <div class="kpi"><div class="kpi-valor" style="color:var(--grn);" id="kpi-aptos">—</div><div class="kpi-etiqueta">Aptos</div></div>
-    <div class="kpi"><div class="kpi-valor" style="color:var(--amb);" id="kpi-restricciones">—</div><div class="kpi-etiqueta">Con restricciones</div></div>
-    <div class="kpi"><div class="kpi-valor" style="color:var(--red);" id="kpi-no-aptos">—</div><div class="kpi-etiqueta">No aptos</div></div>
-    <div class="kpi"><div class="kpi-valor" style="color:var(--t3);" id="kpi-pendientes">—</div><div class="kpi-etiqueta">Pendientes de EMO</div></div>
-  </div>
-
-  <!-- Fila 1: Aptitud (dona) + REBA por área (barras) -->
-  <div class="graficos-grid">
+  <div data-panel="salud" hidden>
     <div class="grafico-caja">
       <div class="grafico-titulo">Distribución de aptitud</div>
       <div class="grafico-sub">Estado actual de todos los trabajadores</div>
@@ -92,6 +103,14 @@
     </div>
 
     <div class="grafico-caja">
+      <div class="grafico-titulo">⚠ EMOs próximas a vencer</div>
+      <div class="grafico-sub">Trabajadores con examen médico vencido o por vencer en 30 días</div>
+      <div id="lista-emos"></div>
+    </div>
+
+  </div>
+  <div data-panel="ergonomia" hidden>
+    <div class="grafico-caja">
       <div class="grafico-titulo">Riesgo REBA por área</div>
       <div class="grafico-sub">Score máximo detectado por área de trabajo</div>
       <div id="sin-datos-reba" class="sin-datos" style="display:none;">
@@ -100,10 +119,6 @@
       </div>
       <canvas id="c-reba-d" height="220"></canvas>
     </div>
-  </div>
-
-  <!-- Fila 2: RULA (dona) + EMOs próximas a vencer + Actividad reciente -->
-  <div class="graficos-grid-3">
     <div class="grafico-caja">
       <div class="grafico-titulo">Niveles de riesgo RULA</div>
       <div class="grafico-sub">Distribución de posturas evaluadas</div>
@@ -114,12 +129,8 @@
       <canvas id="c-rula" height="180"></canvas>
     </div>
 
-    <div class="grafico-caja">
-      <div class="grafico-titulo">⚠ EMOs próximas a vencer</div>
-      <div class="grafico-sub">Trabajadores con examen médico vencido o por vencer en 30 días</div>
-      <div id="lista-emos"></div>
-    </div>
-
+  </div>
+  <div data-panel="actividad" hidden>
     <div class="grafico-caja">
       <div class="grafico-titulo">Actividad reciente</div>
       <div class="grafico-sub">Últimas evaluaciones registradas</div>

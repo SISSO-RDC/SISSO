@@ -8,69 +8,11 @@
 // ============================================================
 document.addEventListener('DOMContentLoaded', async () => {
   await SissoLayout.iniciar('dashboard', 'Dashboard');
-  renderizarAccesosRapidos();
   renderizarCabeceraNuevaEvaluacion();
-  await cargarDashboard();
+  window.addEventListener('hashchange', mostrarVista);
+  await Promise.all([cargarDashboard(), cargarIndicadores()]);
+  mostrarVista();
 });
-
-// ------- Lote D (Fase 5): accesos rápidos diferenciados por rol -------
-// Nota: no se agregan aqui datos clinicos nuevos ni consultas nuevas al
-// backend -- son solo enlaces de navegacion hacia paginas que YA existen
-// y que YA tienen su propio RBAC (ver shared/layout.js, arreglo MENU).
-// Los KPIs/graficos de arriba siguen siendo los mismos para todos los
-// roles, ya filtrados correctamente por dashboardController.js.
-const ACCESOS_RAPIDOS_POR_ROL = {
-  medico: [
-    { icono: '📋', etiqueta: 'Historia clínica', href: '../historia-clinica/index.html' },
-    { icono: '🩺', etiqueta: 'EMOs / Aptitud', href: '../aptitud/index.html' },
-    { icono: '🔊', etiqueta: 'Audiometría', href: '../audiometria/index.html' },
-    { icono: '💨', etiqueta: 'Espirometría', href: '../espirometria/index.html' },
-    { icono: '📊', etiqueta: 'Vigilancia de la salud', href: '../vigilancia-salud/index.html' },
-    { icono: '🧬', etiqueta: 'Enfermedad profesional', href: '../enfermedad-profesional/index.html' },
-  ],
-  sso: [
-    { icono: '🗂️', etiqueta: 'Matriz de riesgos', href: '../matriz-riesgos/index.html' },
-    { icono: '🚨', etiqueta: 'Accidentes/Incidentes', href: '../accidentes/index.html' },
-    { icono: '🔁', etiqueta: 'CAPA', href: '../capa/index.html' },
-    { icono: '🔎', etiqueta: 'Inspecciones', href: '../inspecciones/index.html' },
-    { icono: '🌡️', etiqueta: 'Higiene industrial', href: '../higiene-industrial/index.html' },
-    { icono: '🦺', etiqueta: 'EPP', href: '../epp/index.html' },
-  ],
-  th: [
-    { icono: '👥', etiqueta: 'Trabajadores', href: '../trabajadores/index.html' },
-    { icono: '📉', etiqueta: 'Ausentismo', href: '../ausentismo/index.html' },
-    { icono: '🎓', etiqueta: 'Capacitaciones', href: '../capacitaciones/index.html' },
-    { icono: '📅', etiqueta: 'Calendario EMOs', href: '../calendario-emos/index.html' },
-    { icono: '📄', etiqueta: 'Certificados PDF', href: '../certificados-pdf/index.html' },
-  ],
-  admin: [
-    { icono: '🏢', etiqueta: 'Mi Empresa', href: '../mi-empresa/index.html' },
-    { icono: '⚙️', etiqueta: 'Configuración', href: '../configuracion/index.html' },
-    { icono: '📈', etiqueta: 'Indicadores SSO', href: '../indicadores/index.html' },
-    { icono: '📊', etiqueta: 'Reportes BI', href: '../reportes-bi/index.html' },
-  ],
-};
-
-function renderizarAccesosRapidos() {
-  const usuario = SissoSesion.obtenerUsuario();
-  const accesos = ACCESOS_RAPIDOS_POR_ROL[usuario?.rol] || [];
-  const cont = document.getElementById('accesos-rapidos');
-  if (!cont || accesos.length === 0) return;
-  cont.innerHTML = accesos.map(a => `
-    <a class="acceso-rapido" href="${a.href}">
-      <span class="icono">${a.icono}</span>
-      <span class="etiqueta">${escHtml(a.etiqueta)}</span>
-    </a>`).join('');
-}
-
-// ------- Lote D (Fase 6): "+ Nueva evaluación" -------
-// Solo visible para medico: historia-clinica.js (destino final del
-// orquestador) ya esta restringido a ese rol en shared/layout.js, asi
-// que mostrar el boton a otros roles solo generaria un enlace que el
-// RBAC del backend rechazaria igual -- mejor no ofrecerlo.
-let neTrabajadores = [];
-let neTrabajadorSeleccionado = null;
-let neTipoSeleccionado = 'preocupacional_inicio';
 
 function renderizarCabeceraNuevaEvaluacion() {
   const usuario = SissoSesion.obtenerUsuario();
@@ -146,7 +88,6 @@ function continuarNuevaEvaluacion() {
 async function cargarDashboard() {
   try {
     const datos = await sissoFetch('/dashboard/resumen');
-    renderizarKPIs(datos);
     renderizarGraficoAptitud(datos.distribucionAptitud);
     renderizarGraficoReba(datos.rebaPorArea);
     renderizarGraficoRula(datos.rulaResumen);
@@ -155,21 +96,6 @@ async function cargarDashboard() {
   } catch (err) {
     console.error('Error al cargar el dashboard:', err);
   }
-}
-
-// ------- KPIs -------
-function renderizarKPIs(datos) {
-  document.getElementById('kpi-total').textContent = datos.totalTrabajadores;
-
-  const aptitud = datos.distribucionAptitud;
-  const contar = (val) => {
-    const f = aptitud.find(a => a.aptitud === val);
-    return f ? f.cantidad : 0;
-  };
-  document.getElementById('kpi-aptos').textContent = contar('apto');
-  document.getElementById('kpi-restricciones').textContent = contar('con_restricciones');
-  document.getElementById('kpi-no-aptos').textContent = contar('no_apto');
-  document.getElementById('kpi-pendientes').textContent = contar('pendiente');
 }
 
 // ------- Gráfico: distribución de aptitud (dona) -------
@@ -369,3 +295,65 @@ function formatearHora(fecha) {
 // termina dentro de un atributo HTML entre comillas, no solo en el
 // texto visible), en vez de la copia local que solo cubria &, < y >.
 const escHtml = escaparHtml;
+
+// ------- Resumen y detalle -------
+const GRUPOS = [
+  ['Personal y aptitud', ['trabajadores', 'aptos', 'con_restricciones', 'no_aptos', 'pendientes']],
+  ['Vigilancia de la salud', ['restricciones_activas', 'enfermedad_profesional', 'emos_por_vencer', 'ausencias']],
+  ['Seguridad y prevención', ['accidentes', 'capa_abiertas', 'inspecciones', 'capacitaciones']],
+];
+const INFO = {
+  trabajadores: ['Trabajadores activos', 'trabajadores'], aptos: ['Aptos', 'aptitud'],
+  con_restricciones: ['Aptos con restricciones', 'aptitud'], no_aptos: ['No aptos', 'aptitud'],
+  pendientes: ['Pendientes de EMO', 'aptitud'], emos_por_vencer: ['EMOs vencidos o por vencer (30 días)', 'calendario-emos'],
+  restricciones_activas: ['Restricciones médicas vigentes', 'restricciones-medicas'],
+  enfermedad_profesional: ['Enfermedad profesional confirmada', 'enfermedad-profesional'],
+  ausencias: ['Ausencias en el periodo', 'ausentismo'], accidentes: ['Accidentes e incidentes en el periodo', 'accidentes'],
+  capa_abiertas: ['Acciones CAPA abiertas', 'capa'], inspecciones: ['Inspecciones realizadas en el periodo', 'inspecciones'],
+  capacitaciones: ['Capacitaciones en el periodo', 'capacitaciones'],
+};
+let diasPeriodo = 365;
+
+const escaparTexto = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function cargarIndicadores() {
+  const caja = document.getElementById('bloques');
+  document.getElementById('p30').classList.toggle('activa', diasPeriodo === 30);
+  document.getElementById('p365').classList.toggle('activa', diasPeriodo === 365);
+  try {
+    const { indicadores } = await sissoFetch(`/dashboard/indicadores?dias=${diasPeriodo}`);
+    const porClave = Object.fromEntries(indicadores.map((i) => [i.clave, i]));
+    caja.innerHTML = GRUPOS.map(([titulo, claves]) => `<section class="bloque"><h3>${titulo}</h3>${claves
+      .filter((c) => porClave[c]).map((c) => {
+        const tag = porClave[c].abrible ? 'a' : 'div';
+        return `<${tag} class="fila-ind"${porClave[c].abrible ? ` href="#detalle/${c}"` : ''}><span>${INFO[c][0]}</span><b>${porClave[c].valor}</b></${tag}>`;
+      }).join('')}</section>`).join('');
+  } catch (err) {
+    caja.textContent = err.message || 'No se pudo cargar el resumen.';
+  }
+}
+
+async function cambiarPeriodo(dias) {
+  diasPeriodo = Number(dias);
+  await cargarIndicadores();
+  await mostrarVista();
+}
+
+async function mostrarVista() {
+  const [vista, clave] = (location.hash.slice(1) || 'resumen').split('/');
+  document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== vista; });
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('activa', a.hash === `#${vista}`));
+  if (vista !== 'detalle' || !INFO[clave]) return;
+  const caja = document.getElementById('panel-detalle');
+  const [titulo, modulo] = INFO[clave];
+  const cabecera = `<p><a href="#resumen">← Volver al resumen</a> · <a href="../${modulo}/index.html">Abrir el módulo</a></p><h2>${titulo}</h2>`;
+  caja.innerHTML = `${cabecera}Cargando…`;
+  try {
+    const { filas } = await sissoFetch(`/dashboard/detalle/${clave}?dias=${diasPeriodo}`);
+    caja.innerHTML = cabecera + (filas.length
+      ? `<table class="tabla-det">${filas.map((f) => `<tr><td><b>${escaparTexto(f.titulo)}</b></td><td>${escaparTexto(f.nota)}</td><td>${f.fecha ? escaparTexto(String(f.fecha).slice(0, 10)) : ''}</td></tr>`).join('')}</table>`
+      : '<p>No hay registros.</p>');
+  } catch (err) {
+    caja.innerHTML = `${cabecera}<p>${escaparTexto(err.message)}</p>`;
+  }
+}
